@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gemini Studio Chat</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; background: #09090b; color: #f4f4f5; }
+
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(113, 113, 122, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(161, 161, 170, 0.55); }
+
+    /* Markdown content styling */
+    .md-content p { margin-bottom: 0.65rem; line-height: 1.6; }
+    .md-content p:last-child { margin-bottom: 0; }
+    .md-content h1, .md-content h2, .md-content h3, .md-content h4 {
+      font-weight: 600; color: #f4f4f5; margin: 1rem 0 0.45rem; line-height: 1.3;
+    }
+    .md-content h1 { font-size: 1.35rem; }
+    .md-content h2 { font-size: 1.15rem; }
+    .md-content h3 { font-size: 1.02rem; }
+    .md-content ul, .md-content ol { margin: 0.4rem 0 0.75rem 1.35rem; }
+    .md-content ul { list-style-type: disc; }
+    .md-content ol { list-style-type: decimal; }
+    .md-content li { margin-bottom: 0.25rem; line-height: 1.55; }
+    .md-content a { color: #60a5fa; text-decoration: underline; text-underline-offset: 2px; }
+    .md-content a:hover { color: #93c5fd; }
+    .md-content strong { color: #fafafa; font-weight: 600; }
+    .md-content blockquote {
+      border-left: 3px solid #6366f1; padding-left: 0.85rem; margin: 0.65rem 0; color: #a1a1aa;
+    }
+    .md-content code.inline-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84em;
+      background: rgba(63, 63, 70, 0.55);
+      border: 1px solid rgba(113, 113, 122, 0.35);
+      padding: 0.1rem 0.35rem;
+      border-radius: 0.35rem;
+      color: #e4e4e7;
+    }
+
+    /* Typing dots animation */
+    @keyframes pulseDot {
+      0%, 80%, 100% { transform: scale(0.65); opacity: 0.35; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+    .dot { animation: pulseDot 1.3s infinite ease-in-out; }
+    .dot:nth-child(2) { animation-delay: 0.16s; }
+    .dot:nth-child(3) { animation-delay: 0.32s; }
+  </style>
+</head>
+<body class="font-sans antialiased bg-zinc-950 text-zinc-100 flex flex-col h-full overflow-hidden">
+
+  <!-- Drag & Drop Overlay -->
+  <div id="dropOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-zinc-950/80 backdrop-blur-sm border-2 border-dashed border-indigo-500/80 m-3 rounded-2xl pointer-events-none">
+    <div class="text-center p-6">
+      <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-indigo-300">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+        </svg>
+      </div>
+      <p class="text-lg font-semibold text-zinc-100">Drop images or documents to attach</p>
+      <p class="text-sm text-zinc-400 mt-1">PNG, JPEG, WEBP, GIF, PDF, TXT, MD, CSV, JSON, code files</p>
+    </div>
+  </div>
+
+  <!-- Top Header Bar -->
+  <header class="shrink-0 h-14 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+        <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" />
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-base font-semibold tracking-tight text-zinc-100 truncate">Gemini Studio Chat</h1>
+        <p id="activeModelBadge" class="text-[11px] text-zinc-400 truncate font-mono">gemini-4-hydrogen</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- API Key Status Badge -->
+      <button id="keyStatusBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer bg-zinc-900 border-zinc-800 hover:border-zinc-700" title="Configure API Key">
+        <span id="keyStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="keyStatusText" class="hidden sm:inline">Add API Key</span>
+      </button>
+
+      <!-- New Chat Button -->
+      <button id="newChatBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition-colors cursor-pointer" title="New Chat">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <span class="hidden sm:inline">New Chat</span>
+      </button>
+
+      <!-- Settings Gear Button -->
+      <button id="settingsBtn" class="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition-colors cursor-pointer" title="Settings" aria-label="Open Settings">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Chat Scroll Area -->
+  <main id="chatContainer" class="flex-1 overflow-y-auto px-3 sm:px-5 py-6">
+    <div id="messagesList" class="max-w-3xl mx-auto flex flex-col gap-5">
+      <!-- Empty State -->
+      <div id="emptyState" class="flex flex-col items-center justify-center text-center py-12 sm:py-20 px-2">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500/20 via-indigo-500/20 to-violet-500/20 border border-indigo-500/30 flex items-center justify-center mb-5 shadow-xl shadow-indigo-500/10">
+          <svg class="w-7 h-7 text-indigo-400" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" />
+          </svg>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-zinc-100 via-blue-100 to-indigo-300 bg-clip-text text-transparent">
+          How can I help you today?
+        </h2>
+        <p class="text-sm text-zinc-400 mt-2 max-w-md">
+          Chat with Gemini using text, images, PDFs, or code documents. Your API key stays strictly in your browser.
+        </p>
+
+        <!-- Starter Prompts -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-8 w-full max-w-xl text-left">
+          <button class="starter-btn p-3.5 rounded-xl bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800/90 hover:border-indigo-500/40 transition-all cursor-pointer group">
+            <div class="text-xs font-medium text-indigo-400 mb-1">Analyze Code</div>
+            <div class="text-sm text-zinc-300 group-hover:text-zinc-100">Explain how async/await works in JavaScript with a clean example.</div>
+          </button>
+          <button class="starter-btn p-3.5 rounded-xl bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800/90 hover:border-indigo-500/40 transition-all cursor-pointer group">
+            <div class="text-xs font-medium text-blue-400 mb-1">Brainstorm</div>
+            <div class="text-sm text-zinc-300 group-hover:text-zinc-100">Give me 5 creative ideas for a weekend web app hosted on Vercel.</div>
+          </button>
+          <button class="starter-btn p-3.5 rounded-xl bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800/90 hover:border-indigo-500/40 transition-all cursor-pointer group">
+            <div class="text-xs font-medium text-violet-400 mb-1">Summarize Document</div>
+            <div class="text-sm text-zinc-300 group-hover:text-zinc-100">I'll attach a PDF or text file—help me extract the key takeaways.</div>
+          </button>
+          <button class="starter-btn p-3.5 rounded-xl bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800/90 hover:border-indigo-500/40 transition-all cursor-pointer group">
+            <div class="text-xs font-medium text-emerald-400 mb-1">Write & Edit</div>
+            <div class="text-sm text-zinc-300 group-hover:text-zinc-100">Draft a crisp README.md for a GitHub project deploying to Vercel.</div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Composer Footer -->
+  <footer class="shrink-0 px-3 sm:px-5 pb-3 pt-2 bg-gradient-to-t from-zinc-950 via-zinc-950/95 to-transparent">
+    <div class="max-w-3xl mx-auto">
+      <!-- Attachment Preview Bar -->
+      <div id="attachmentBar" class="hidden flex-wrap gap-2 mb-2 px-1"></div>
+
+      <!-- Input Box -->
+      <div class="relative rounded-2xl bg-zinc-900/90 border border-zinc-800 focus-within:border-indigo-500/60 focus-within:ring-1 focus-within:ring-indigo-500/30 transition-all shadow-xl">
+        <textarea
+          id="promptInput"
+          rows="1"
+          placeholder="Message Gemini... (Enter to send, Shift+Enter for newline)"
+          class="w-full bg-transparent text-zinc-100 placeholder-zinc-500 text-sm sm:text-[15px] leading-relaxed px-4 pt-3.5 pb-12 resize-none focus:outline-none max-h-48 overflow-y-auto"
+        ></textarea>
+
+        <!-- Bottom Action Row -->
+        <div class="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <input
+              id="fileInput"
+              type="file"
+              multiple
+              accept="image/*,application/pdf,.txt,.md,.csv,.json,.html,.css,.js,.ts,.jsx,.tsx,.py,.java,.c,.cpp,.xml,.yaml,.yml,.sql,.sh"
+              class="hidden"
+            />
+            <button id="attachBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer" title="Attach image or document">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+              </svg>
+              <span class="hidden sm:inline">Attach</span>
+            </button>
+            <span class="text-[11px] text-zinc-600 hidden sm:inline">Images, PDF, TXT, Code</span>
+          </div>
+
+          <button id="sendBtn" class="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-md shadow-indigo-500/20 transition-all cursor-pointer" title="Send message" aria-label="Send message">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-center text-zinc-500 mt-2">
+        Powered by Google Gemini API • Keys are stored locally in your browser.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+        <div>
+          <h2 class="text-base font-semibold text-zinc-100">API & Model Settings</h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Configure your Gemini API key and preferences</p>
+        </div>
+        <button id="closeSettingsBtn" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer" aria-label="Close settings">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
+        <!-- API Key Input -->
+        <div>
+          <label for="apiKeyInput" class="block text-xs font-medium text-zinc-300 mb-1.5">Gemini API Key</label>
+          <div class="flex gap-2">
+            <div class="relative flex-1">
+              <input
+                id="apiKeyInput"
+                type="password"
+                placeholder="AIzaSy..."
+                autocomplete="off"
+                class="w-full rounded-xl bg-zinc-950 border border-zinc-800 focus:border-indigo-500 focus:outline-none px-3.5 py-2.5 pr-10 text-sm text-zinc-100 font-mono"
+              />
+              <button id="toggleKeyVisBtn" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 cursor-pointer" title="Show/Hide API key">
+                <svg id="eyeIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </button>
+            </div>
+            <button id="clearKeyBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-zinc-800 hover:bg-rose-950/80 text-zinc-300 hover:text-rose-300 border border-zinc-700 hover:border-rose-800 transition-colors cursor-pointer">
+              Clear
+            </button>
+          </div>
+          <p class="text-[11px] text-zinc-400 mt-1.5 leading-relaxed">
+            🔒 Your API key is stored <strong class="text-zinc-300">locally in your browser only</strong> (<code class="font-mono text-zinc-300">localStorage</code>) and sent directly to Google's API. Get a key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline">Google AI Studio</a>.
+          </p>
+        </div>
+
+        <!-- Model Selector -->
+        <div>
+          <label for="modelSelect" class="block text-xs font-medium text-zinc-300 mb-1.5">Model</label>
+          <select id="modelSelect" class="w-full rounded-xl bg-zinc-950 border border-zinc-800 focus:border-indigo-500 focus:outline-none px-3.5 py-2.5 text-sm text-zinc-100">
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Gemini 4 Hydrogen — Fast &amp; Default)</option>
+            <option value="gemini-4-neon">gemini-4-neon (Gemini 4 Neon)</option>
+            <option value="gemini-4-carbon">gemini-4-carbon (Gemini 4 Carbon)</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash (Gemini 3.8 Flash)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Gemini 3.5 Flash-Lite)</option>
+            <option value="__custom__">Custom model ID...</option>
+          </select>
+          <input
+            id="customModelInput"
+            type="text"
+            placeholder="Enter custom model ID (e.g., gemini-4-hydrogen)"
+            class="hidden mt-2 w-full rounded-xl bg-zinc-950 border border-zinc-800 focus:border-indigo-500 focus:outline-none px-3.5 py-2.5 text-sm text-zinc-100 font-mono"
+          />
+        </div>
+
+        <!-- Optional System Instruction -->
+        <div>
+          <label for="systemInstructionInput" class="block text-xs font-medium text-zinc-300 mb-1.5">System Instruction <span class="text-zinc-500 font-normal">(optional)</span></label>
+          <textarea
+            id="systemInstructionInput"
+            rows="3"
+            placeholder="e.g., You are a concise, helpful senior software engineer."
+            class="w-full rounded-xl bg-zinc-950 border border-zinc-800 focus:border-indigo-500 focus:outline-none px-3.5 py-2.5 text-sm text-zinc-100 resize-y"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-zinc-950/60 border-t border-zinc-800 flex items-center justify-end gap-2">
+        <button id="cancelSettingsBtn" class="px-4 py-2 rounded-xl text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition-colors cursor-pointer">Cancel</button>
+        <button id="saveSettingsBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-md shadow-indigo-500/20 transition-all cursor-pointer">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full text-xs font-medium bg-zinc-800 text-zinc-100 border border-zinc-700 shadow-xl"></div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. Constants & State
+      // ============================================================
+      const STORAGE_KEYS = {
+        apiKey: 'gemini_chat_api_key',
+        model: 'gemini_chat_model',
+        systemInstruction: 'gemini_chat_system_instruction',
+      };
+
+      const PRESET_MODELS = [
+        'gemini-4-hydrogen',
+        'gemini-4-neon',
+        'gemini-4-carbon',
+        'gemini-3.8-flash',
+        'gemini-3.5-flash-lite',
+      ];
+
+      let apiKey = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
+      let model = localStorage.getItem(STORAGE_KEYS.model) || 'gemini-4-hydrogen';
+      let systemInstruction = localStorage.getItem(STORAGE_KEYS.systemInstruction) || '';
+
+      // Full multi-turn conversation history for Gemini API
+      let conversationHistory = [];
+      // Pending attachments before sending
+      let pendingAttachments = [];
+      let isGenerating = false;
+
+      // ============================================================
+      // 2. DOM References
+      // ============================================================
+      const chatContainer = document.getElementById('chatContainer');
+      const messagesList = document.getElementById('messagesList');
+      const emptyState = document.getElementById('emptyState');
+      const promptInput = document.getElementById('promptInput');
+      const sendBtn = document.getElementById('sendBtn');
+      const attachBtn = document.getElementById('attachBtn');
+      const fileInput = document.getElementById('fileInput');
+      const attachmentBar = document.getElementById('attachmentBar');
+      const dropOverlay = document.getElementById('dropOverlay');
+
+      const activeModelBadge = document.getElementById('activeModelBadge');
+      const keyStatusBtn = document.getElementById('keyStatusBtn');
+      const keyStatusDot = document.getElementById('keyStatusDot');
+      const keyStatusText = document.getElementById('keyStatusText');
+      const newChatBtn = document.getElementById('newChatBtn');
+      const settingsBtn = document.getElementById('settingsBtn');
+
+      const settingsModal = document.getElementById('settingsModal');
+      const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+      const cancelSettingsBtn = document.getElementById('cancelSettingsBtn');
+      const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+      const apiKeyInput = document.getElementById('apiKeyInput');
+      const toggleKeyVisBtn = document.getElementById('toggleKeyVisBtn');
+      const clearKeyBtn = document.getElementById('clearKeyBtn');
+      const modelSelect = document.getElementById('modelSelect');
+      const customModelInput = document.getElementById('customModelInput');
+      const systemInstructionInput = document.getElementById('systemInstructionInput');
+      const toast = document.getElementById('toast');
+
+      // ============================================================
+      // 3. Utility Helpers
+      // ============================================================
+      function showToast(msg, duration = 2600) {
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => toast.classList.add('hidden'), duration);
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return `${(bytes / Math.pow(k, i)).toFixed(i === 0 ? 0 : 1)} ${sizes[i]}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function scrollToBottom() {
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+      }
+
+      function autoResizeTextarea() {
+        promptInput.style.height = 'auto';
+        promptInput.style.height = Math.min(promptInput.scrollHeight, 192) + 'px';
+      }
+
+      function updateStatusUI() {
+        activeModelBadge.textContent = model;
+        if (apiKey.trim()) {
+          keyStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          keyStatusText.textContent = 'API Key Set';
+          keyStatusBtn.classList.remove('border-amber-500/40');
+          keyStatusBtn.classList.add('border-zinc-800');
+        } else {
+          keyStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          keyStatusText.textContent = 'Add API Key';
+          keyStatusBtn.classList.add('border-amber-500/40');
+        }
+      }
+
+      // ============================================================
+      // 4. Lightweight Safe Markdown Renderer
+      // ============================================================
+      function renderMarkdown(rawText) {
+        const codeBlocks = [];
+        // Extract fenced code blocks first so their contents stay untouched
+        let text = String(rawText || '').replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+          const idx = codeBlocks.length;
+          codeBlocks.push({ lang: lang || 'text', code: code.replace(/\n$/, '') });
+          return `%%CODEBLOCK_${idx}%%`;
+        });
+
+        // Escape HTML on remaining text
+        text = escapeHtml(text);
+
+        // Inline code
+        text = text.replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
+
+        // Headings
+        text = text.replace(/^#### (.*)$/gm, '<h4>$1</h4>');
+        text = text.replace(/^### (.*)$/gm, '<h3>$1</h3>');
+        text = text.replace(/^## (.*)$/gm, '<h2>$1</h2>');
+        text = text.replace(/^# (.*)$/gm, '<h1>$1</h1>');
+
+        // Blockquotes
+        text = text.replace(/^&gt; (.*)$/gm, '<blockquote>$1</blockquote>');
+
+        // Bold & italic
+        text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        text = text.replace(/__(.+?)__/g, '<strong>$1</strong>');
+        text = text.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>');
+
+        // Safe links
+        text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+
+        // Lists (unordered and ordered)
+        const lines = text.split('\n');
+        const out = [];
+        let inUl = false;
+        let inOl = false;
+
+        for (const line of lines) {
+          const ulMatch = line.match(/^\s*[-*]\s+(.*)$/);
+          const olMatch = line.match(/^\s*\d+\.\s+(.*)$/);
+
+          if (ulMatch) {
+            if (inOl) { out.push('</ol>'); inOl = false; }
+            if (!inUl) { out.push('<ul>'); inUl = true; }
+            out.push(`<li>${ulMatch[1]}</li>`);
+          } else if (olMatch) {
+            if (inUl) { out.push('</ul>'); inUl = false; }
+            if (!inOl) { out.push('<ol>'); inOl = true; }
+            out.push(`<li>${olMatch[1]}</li>`);
+          } else {
+            if (inUl) { out.push('</ul>'); inUl = false; }
+            if (inOl) { out.push('</ol>'); inOl = false; }
+            out.push(line);
+          }
+        }
+        if (inUl) out.push('</ul>');
+        if (inOl) out.push('</ol>');
+
+        // Wrap plain paragraphs
+        let html = out.join('\n')
+          .split(/\n{2,}/)
+          .map(chunk => {
+            const trimmed = chunk.trim();
+            if (!trimmed) return '';
+            if (/^<(h[1-4]|ul|ol|blockquote|%%CODEBLOCK_)/.test(trimmed) || /^%%CODEBLOCK_\d+%%$/.test(trimmed)) {
+              return trimmed;
+            }
+            return `<p>${trimmed.replace(/\n/g, '<br>')}</p>`;
+          })
+          .join('\n');
+
+        // Restore fenced code blocks with a Copy button
+        html = html.replace(/%%CODEBLOCK_(\d+)%%/g, (_, i) => {
+          const block = codeBlocks[Number(i)];
+          const safeCode = escapeHtml(block.code);
+          const safeLang = escapeHtml(block.lang);
+          return `
+            <div class="my-3 rounded-xl overflow-hidden border border-zinc-700/70 bg-zinc-950">
+              <div class="flex items-center justify-between px-3.5 py-1.5 bg-zinc-900/90 border-b border-zinc-800 text-[11px] text-zinc-400">
+                <span class="font-mono uppercase tracking-wider">${safeLang}</span>
+                <button type="button" class="copy-code-btn flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors cursor-pointer">
+                  <span>Copy</span>
+                </button>
+              </div>
+              <pre class="p-3.5 overflow-x-auto text-[13px] leading-relaxed font-mono text-zinc-200"><code>${safeCode}</code></pre>
+            </div>
+          `;
+        });
+
+        return html;
+      }
+
+      // Event delegation for code Copy buttons
+      messagesList.addEventListener('click', (e) => {
+        const btn = e.target.closest('.copy-code-btn');
+        if (!btn) return;
+        const codeEl = btn.closest('div.my-3')?.querySelector('pre code');
+        if (!codeEl) return;
+        const text = codeEl.textContent || '';
+        const copyDone = () => {
+          btn.querySelector('span').textContent = 'Copied!';
+          setTimeout(() => { btn.querySelector('span').textContent = 'Copy'; }, 1600);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(copyDone).catch(() => fallbackCopy(text, copyDone));
+        } else {
+          fallbackCopy(text, copyDone);
+        }
+      });
+
+      function fallbackCopy(text, cb) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+        cb();
+      }
+
+      // ============================================================
+      // 5. File Handling (Images, PDFs, Text/Code Documents)
+      // ============================================================
+      function isTextLikeFile(file) {
+        if (file.type && file.type.startsWith('text/')) return true;
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        return ['txt', 'md', 'csv', 'json', 'html', 'css', 'js', 'ts', 'jsx', 'tsx', 'py', 'java', 'c', 'cpp', 'h', 'xml', 'yaml', 'yml', 'sql', 'sh', 'log', 'env'].includes(ext);
+      }
+
+      function readFileAsBase64(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const result = String(reader.result || '');
+            const base64 = result.includes(',') ? result.split(',')[1] : result;
+            resolve({ dataUrl: result, base64 });
+          };
+          reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function readFileAsText(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+          reader.readAsText(file);
+        });
+      }
+
+      async function handleFiles(fileList) {
+        const files = Array.from(fileList || []);
+        for (const file of files) {
+          try {
+            if (file.size > 18 * 1024 * 1024) {
+              showToast(`${file.name} is too large (max ~18 MB)`);
+              continue;
+            }
+            if (file.type && file.type.startsWith('image/')) {
+              const { dataUrl, base64 } = await readFileAsBase64(file);
+              pendingAttachments.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                kind: 'image',
+                name: file.name,
+                size: file.size,
+                mimeType: file.type,
+                base64,
+                dataUrl,
+              });
+            } else if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+              const { base64 } = await readFileAsBase64(file);
+              pendingAttachments.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                kind: 'pdf',
+                name: file.name,
+                size: file.size,
+                mimeType: 'application/pdf',
+                base64,
+              });
+            } else if (isTextLikeFile(file)) {
+              const text = await readFileAsText(file);
+              pendingAttachments.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+                kind: 'text',
+                name: file.name,
+                size: file.size,
+                mimeType: file.type || 'text/plain',
+                text,
+              });
+            } else {
+              // Fallback: try reading unknown small files as text
+              showToast(`Unsupported file type: ${file.name}`);
+            }
+          } catch (err) {
+            showToast(err.message || `Could not attach ${file.name}`);
+          }
+        }
+        renderAttachmentBar();
+      }
+
+      function renderAttachmentBar() {
+        attachmentBar.innerHTML = '';
+        if (pendingAttachments.length === 0) {
+          attachmentBar.classList.add('hidden');
+          attachmentBar.classList.remove('flex');
+          return;
+        }
+        attachmentBar.classList.remove('hidden');
+        attachmentBar.classList.add('flex');
+
+        pendingAttachments.forEach((att) => {
+          const chip = document.createElement('div');
+          chip.className = 'flex items-center gap-2 p-1.5 pr-2 rounded-xl bg-zinc-900 border border-zinc-700/80 text-xs max-w-[230px]';
+
+          if (att.kind === 'image') {
+            chip.innerHTML = `
+              <img src="${att.dataUrl}" alt="${escapeHtml(att.name)}" class="w-9 h-9 rounded-lg object-cover border border-zinc-700 shrink-0" />
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-zinc-200 font-medium">${escapeHtml(att.name)}</div>
+                <div class="text-[10px] text-zinc-400">${formatBytes(att.size)}</div>
+              </div>
+            `;
+          } else {
+            const badgeColor = att.kind === 'pdf' ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' : 'bg-blue-500/20 text-blue-300 border-blue-500/30';
+            const label = att.kind === 'pdf' ? 'PDF' : 'DOC';
+            chip.innerHTML = `
+              <div class="w-9 h-9 rounded-lg ${badgeColor} border flex items-center justify-center text-[10px] font-bold shrink-0">${label}</div>
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-zinc-200 font-medium">${escapeHtml(att.name)}</div>
+                <div class="text-[10px] text-zinc-400">${formatBytes(att.size)}</div>
+              </div>
+            `;
+          }
+
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.className = 'p-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer shrink-0';
+          rmBtn.title = 'Remove attachment';
+          rmBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`;
+          rmBtn.addEventListener('click', () => {
+            pendingAttachments = pendingAttachments.filter(a => a.id !== att.id);
+            renderAttachmentBar();
+          });
+          chip.appendChild(rmBtn);
+          attachmentBar.appendChild(chip);
+        });
+      }
+
+      // ============================================================
+      // 6. Chat Message Rendering
+      // ============================================================
+      function appendUserMessage(text, attachments) {
+        emptyState.classList.add('hidden');
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex justify-end';
+
+        const bubble = document.createElement('div');
+        bubble.className = 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm bg-gradient-to-br from-blue-600/90 to-indigo-600/90 border border-indigo-400/25 px-4 py-3 text-sm sm:text-[15px] text-white shadow-lg';
+
+        if (attachments.length > 0) {
+          const attWrap = document.createElement('div');
+          attWrap.className = 'flex flex-wrap gap-2 mb-2.5';
+          attachments.forEach((att) => {
+            if (att.kind === 'image') {
+              const img = document.createElement('img');
+              img.src = att.dataUrl;
+              img.alt = att.name;
+              img.className = 'w-24 h-24 sm:w-28 sm:h-28 rounded-xl object-cover border border-white/20 shadow';
+              attWrap.appendChild(img);
+            } else {
+              const badge = document.createElement('div');
+              badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/25 border border-white/15 text-xs';
+              badge.innerHTML = `<span class="font-semibold uppercase text-[10px] opacity-80">${att.kind === 'pdf' ? 'PDF' : 'DOC'}</span><span class="truncate max-w-[160px]">${escapeHtml(att.name)}</span>`;
+              attWrap.appendChild(badge);
+            }
+          });
+          bubble.appendChild(attWrap);
+        }
+
+        if (text) {
+          const textEl = document.createElement('div');
+          textEl.className = 'whitespace-pre-wrap break-words leading-relaxed';
+          textEl.textContent = text;
+          bubble.appendChild(textEl);
+        }
+
+        wrapper.appendChild(bubble);
+        messagesList.appendChild(wrapper);
+        scrollToBottom();
+      }
+
+      function appendTypingIndicator() {
+        const wrapper = document.createElement('div');
+        wrapper.id = 'typingIndicator';
+        wrapper.className = 'flex items-start gap-3';
+        wrapper.innerHTML = `
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500/25 to-violet-500/25 border border-indigo-500/30 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4 text-indigo-300" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" />
+            </svg>
+          </div>
+          <div class="rounded-2xl rounded-tl-sm bg-zinc-900 border border-zinc-800 px-4 py-3.5 flex items-center gap-1.5">
+            <span class="dot w-2 h-2 rounded-full bg-indigo-400"></span>
+            <span class="dot w-2 h-2 rounded-full bg-blue-400"></span>
+            <span class="dot w-2 h-2 rounded-full bg-violet-400"></span>
+          </div>
+        `;
+        messagesList.appendChild(wrapper);
+        scrollToBottom();
+      }
+
+      function removeTypingIndicator() {
+        const el = document.getElementById('typingIndicator');
+        if (el) el.remove();
+      }
+
+      function appendModelMessage(markdownText) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex items-start gap-3';
+        wrapper.innerHTML = `
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500/25 to-violet-500/25 border border-indigo-500/30 flex items-center justify-center shrink-0 mt-0.5">
+            <svg class="w-4 h-4 text-indigo-300" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" />
+            </svg>
+          </div>
+          <div class="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-zinc-900/90 border border-zinc-800/90 px-4 py-3.5 text-sm sm:text-[15px] text-zinc-200 md-content overflow-x-auto">
+            ${renderMarkdown(markdownText)}
+          </div>
+        `;
+        messagesList.appendChild(wrapper);
+        scrollToBottom();
+      }
+
+      function appendErrorMessage(message) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex items-start gap-3';
+        wrapper.innerHTML = `
+          <div class="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0 mt-0.5 text-rose-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+          </div>
+          <div class="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-rose-950/40 border border-rose-800/60 px-4 py-3 text-sm text-rose-200 leading-relaxed">
+            ${escapeHtml(message)}
+          </div>
+        `;
+        messagesList.appendChild(wrapper);
+        scrollToBottom();
+      }
+
+      // ============================================================
+      // 7. Gemini API Integration
+      // ============================================================
+      async function sendMessage() {
+        if (isGenerating) return;
+        const text = promptInput.value.trim();
+        const attachments = [...pendingAttachments];
+
+        if (!text && attachments.length === 0) return;
+
+        if (!apiKey.trim()) {
+          openSettingsModal();
+          showToast('Please enter your Gemini API key first.');
+          return;
+        }
+
+        // Reset input UI
+        promptInput.value = '';
+        autoResizeTextarea();
+        pendingAttachments = [];
+        renderAttachmentBar();
+
+        // Build Gemini API `parts`
+        const parts = [];
+        for (const att of attachments) {
+          if (att.kind === 'image' || att.kind === 'pdf') {
+            parts.push({
+              inlineData: {
+                mimeType: att.mimeType,
+                data: att.base64,
+              },
+            });
+          } else if (att.kind === 'text') {
+            parts.push({
+              text: `\n\n--- Attached Document: ${att.name} ---\n${att.text}\n--- End of ${att.name} ---\n`,
+            });
+          }
+        }
+        if (text) {
+          parts.push({ text });
+        } else if (attachments.length > 0 && parts.every(p => p.inlineData)) {
+          parts.push({ text: 'Please analyze the attached file(s).' });
+        }
+
+        appendUserMessage(text, attachments);
+        conversationHistory.push({ role: 'user', parts });
+
+        isGenerating = true;
+        sendBtn.disabled = true;
+        appendTypingIndicator();
+
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+          const payload = { contents: conversationHistory };
+          if (systemInstruction.trim()) {
+            payload.systemInstruction = {
+              parts: [{ text: systemInstruction.trim() }],
+            };
+          }
+
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const errMsg = data?.error?.message || `API Error (${res.status})`;
+            throw new Error(errMsg);
+          }
+
+          const candidate = data?.candidates?.[0];
+          const replyParts = candidate?.content?.parts || [];
+          const replyText = replyParts.map(p => p.text || '').join('\n').trim();
+
+          if (!replyText) {
+            const reason = candidate?.finishReason || 'No text returned';
+            throw new Error(`Model returned an empty response (${reason}).`);
+          }
+
+          conversationHistory.push({
+            role: 'model',
+            parts: [{ text: replyText }],
+          });
+
+          removeTypingIndicator();
+          appendModelMessage(replyText);
+        } catch (err) {
+          removeTypingIndicator();
+          // Pop the failed user turn so conversation history remains clean
+          conversationHistory.pop();
+          appendErrorMessage(err.message || 'Network error while contacting Gemini API.');
+        } finally {
+          isGenerating = false;
+          sendBtn.disabled = false;
+          promptInput.focus();
+        }
+      }
+
+      // ============================================================
+      // 8. Settings Modal Logic
+      // ============================================================
+      function openSettingsModal() {
+        apiKeyInput.value = apiKey;
+        systemInstructionInput.value = systemInstruction;
+        if (PRESET_MODELS.includes(model)) {
+          modelSelect.value = model;
+          customModelInput.classList.add('hidden');
+          customModelInput.value = '';
+        } else {
+          modelSelect.value = '__custom__';
+          customModelInput.classList.remove('hidden');
+          customModelInput.value = model;
+        }
+        settingsModal.classList.remove('hidden');
+        settingsModal.classList.add('flex');
+      }
+
+      function closeSettingsModal() {
+        settingsModal.classList.add('hidden');
+        settingsModal.classList.remove('flex');
+      }
+
+      modelSelect.addEventListener('change', () => {
+        if (modelSelect.value === '__custom__') {
+          customModelInput.classList.remove('hidden');
+          customModelInput.focus();
+        } else {
+          customModelInput.classList.add('hidden');
+        }
+      });
+
+      toggleKeyVisBtn.addEventListener('click', () => {
+        apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
+      });
+
+      clearKeyBtn.addEventListener('click', () => {
+        apiKeyInput.value = '';
+        apiKey = '';
+        localStorage.removeItem(STORAGE_KEYS.apiKey);
+        updateStatusUI();
+        showToast('API key cleared from browser.');
+      });
+
+      saveSettingsBtn.addEventListener('click', () => {
+        apiKey = apiKeyInput.value.trim();
+        systemInstruction = systemInstructionInput.value.trim();
+        const selectedModel = modelSelect.value === '__custom__'
+          ? (customModelInput.value.trim() || 'gemini-4-hydrogen')
+          : modelSelect.value;
+        model = selectedModel;
+
+        if (apiKey) localStorage.setItem(STORAGE_KEYS.apiKey, apiKey);
+        else localStorage.removeItem(STORAGE_KEYS.apiKey);
+
+        localStorage.setItem(STORAGE_KEYS.model, model);
+        localStorage.setItem(STORAGE_KEYS.systemInstruction, systemInstruction);
+
+        updateStatusUI();
+        closeSettingsModal();
+        showToast('Settings saved.');
+      });
+
+      // ============================================================
+      // 9. Event Listeners
+      // ============================================================
+      settingsBtn.addEventListener('click', openSettingsModal);
+      keyStatusBtn.addEventListener('click', openSettingsModal);
+      closeSettingsBtn.addEventListener('click', closeSettingsModal);
+      cancelSettingsBtn.addEventListener('click', closeSettingsModal);
+      settingsModal.addEventListener('click', (e) => {
+        if (e.target === settingsModal) closeSettingsModal();
+      });
+
+      newChatBtn.addEventListener('click', () => {
+        conversationHistory = [];
+        pendingAttachments = [];
+        renderAttachmentBar();
+        messagesList.innerHTML = '';
+        messagesList.appendChild(emptyState);
+        emptyState.classList.remove('hidden');
+        promptInput.focus();
+        showToast('Started a new chat.');
+      });
+
+      sendBtn.addEventListener('click', sendMessage);
+      promptInput.addEventListener('input', autoResizeTextarea);
+      promptInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage();
+        }
+      });
+
+      attachBtn.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', () => {
+        if (fileInput.files && fileInput.files.length > 0) {
+          handleFiles(fileInput.files);
+          fileInput.value = '';
+        }
+      });
+
+      // Starter prompts
+      document.querySelectorAll('.starter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const text = btn.querySelector('.text-sm')?.textContent || '';
+          promptInput.value = text;
+          autoResizeTextarea();
+          promptInput.focus();
+        });
+      });
+
+      // Drag & Drop support
+      let dragDepth = 0;
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragDepth++;
+        dropOverlay.classList.remove('hidden');
+        dropOverlay.classList.add('flex');
+      });
+      window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          dropOverlay.classList.add('hidden');
+          dropOverlay.classList.remove('flex');
+        }
+      });
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        dropOverlay.classList.add('hidden');
+        dropOverlay.classList.remove('flex');
+        if (e.dataTransfer?.files?.length) {
+          handleFiles(e.dataTransfer.files);
+        }
+      });
+
+      // Paste-from-clipboard support for images
+      window.addEventListener('paste', (e) => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        const files = [];
+        for (const item of items) {
+          if (item.kind === 'file') {
+            const f = item.getAsFile();
+            if (f) files.push(f);
+          }
+        }
+        if (files.length > 0) handleFiles(files);
+      });
+
+      // Initialize UI
+      updateStatusUI();
+    })();
+  </script>
+</body>
+</html>
